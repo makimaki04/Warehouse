@@ -64,4 +64,3 @@ exclude = ["alembic"]
 pythonpath = ["."]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-
