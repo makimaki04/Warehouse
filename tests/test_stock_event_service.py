@@ -1,3 +1,4 @@
+from types import TracebackType
 from uuid import UUID, uuid4
 
 import pytest
@@ -30,21 +31,47 @@ class FakeAggRepository:
     async def ensure_row(self, warehouse: str, sku: str) -> None:
         self.ensure_calls.append((warehouse, sku))
 
-    async def get_qty(self, warehouse: str, sku: str) -> int | None:
+    async def get_qty_by_sku(self, warehouse: str, sku: str) -> int | None:
         self.get_qty_calls.append((warehouse, sku))
         return self.qty
 
 
 class FakeProducer:
-    def __init__(self) -> None:
+    def __init__(self, conn: "FakeConnection") -> None:
+        self._conn = conn
         self.published: list[tuple[str, dict[str, str]]] = []
 
     async def publish(self, stream_key: str, payload: dict[str, str]) -> str:
+        assert not self._conn.in_transaction
         self.published.append((stream_key, payload))
         return "1-0"
 
     async def close(self) -> None:
         return None
+
+
+class FakeTransaction:
+    def __init__(self, conn: "FakeConnection") -> None:
+        self._conn = conn
+
+    async def __aenter__(self) -> None:
+        self._conn.in_transaction = True
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        self._conn.in_transaction = False
+
+
+class FakeConnection:
+    def __init__(self) -> None:
+        self.in_transaction = False
+
+    def begin(self) -> FakeTransaction:
+        return FakeTransaction(self)
 
 
 def build_service(
@@ -53,6 +80,7 @@ def build_service(
     events_repo: FakeEventsRepository,
     agg_repo: FakeAggRepository,
     producer: FakeProducer,
+    conn: FakeConnection,
 ) -> StockEventsService:
     monkeypatch.setattr(
         stock_event_module,
@@ -64,7 +92,7 @@ def build_service(
         "StockAggRepository",
         lambda conn: agg_repo,
     )
-    return StockEventsService(conn=object(), producer=producer)  # type: ignore[arg-type]
+    return StockEventsService(conn=conn, producer=producer)  # type: ignore[arg-type]
 
 
 @pytest.mark.asyncio
@@ -74,12 +102,14 @@ async def test_create_receipt_ensures_aggregate_row_creates_event_and_publishes(
     event_id = uuid4()
     events_repo = FakeEventsRepository(event_id)
     agg_repo = FakeAggRepository()
-    producer = FakeProducer()
+    conn = FakeConnection()
+    producer = FakeProducer(conn)
     service = build_service(
         monkeypatch,
         events_repo=events_repo,
         agg_repo=agg_repo,
         producer=producer,
+        conn=conn,
     )
 
     event = await service.create_receipt(
@@ -127,12 +157,14 @@ async def test_create_issue_rejects_missing_stock(
 ) -> None:
     events_repo = FakeEventsRepository(uuid4())
     agg_repo = FakeAggRepository(qty=None)
-    producer = FakeProducer()
+    conn = FakeConnection()
+    producer = FakeProducer(conn)
     service = build_service(
         monkeypatch,
         events_repo=events_repo,
         agg_repo=agg_repo,
         producer=producer,
+        conn=conn,
     )
 
     with pytest.raises(ConflictError, match="does not exist"):
@@ -155,12 +187,14 @@ async def test_create_issue_rejects_insufficient_stock(
 ) -> None:
     events_repo = FakeEventsRepository(uuid4())
     agg_repo = FakeAggRepository(qty=10)
-    producer = FakeProducer()
+    conn = FakeConnection()
+    producer = FakeProducer(conn)
     service = build_service(
         monkeypatch,
         events_repo=events_repo,
         agg_repo=agg_repo,
         producer=producer,
+        conn=conn,
     )
 
     with pytest.raises(ConflictError, match="Insufficient stock"):
@@ -184,12 +218,14 @@ async def test_create_issue_creates_event_and_publishes_when_stock_is_enough(
     event_id = uuid4()
     events_repo = FakeEventsRepository(event_id)
     agg_repo = FakeAggRepository(qty=25)
-    producer = FakeProducer()
+    conn = FakeConnection()
+    producer = FakeProducer(conn)
     service = build_service(
         monkeypatch,
         events_repo=events_repo,
         agg_repo=agg_repo,
         producer=producer,
+        conn=conn,
     )
 
     event = await service.create_issue(

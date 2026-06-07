@@ -9,7 +9,6 @@ from app.domain.enums import EventType
 from app.schemas.operations import StockOperationRequest, StockOperationResponse
 from app.services.stock_event import StockEventsService
 
-
 router = APIRouter(prefix="/issues", tags=["operations"])
 
 

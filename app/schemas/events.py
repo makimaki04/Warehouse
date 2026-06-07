@@ -28,6 +28,19 @@ class InventoryEventMessage(BaseModel):
             qty=event.qty,
         )
 
+    def to_domain(self) -> StockEvent:
+        return StockEvent(
+            id=self.event_id,
+            event_type=self.event_type,
+            warehouse=self.warehouse,
+            sku=self.sku,
+            qty=self.qty,
+        )
+
+    @classmethod
+    def from_stream_payload(cls, payload: dict[str, str]) -> "InventoryEventMessage":
+        return cls.model_validate(payload)
+
     def to_stream_payload(self) -> dict[str, str]:
         return {
             "event_id": str(self.event_id),

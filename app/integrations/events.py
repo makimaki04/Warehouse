@@ -6,7 +6,6 @@ from typing import Mapping, Protocol
 from redis.asyncio import from_url
 from redis.exceptions import ResponseError
 
-
 logger = logging.getLogger(__name__)
 
 

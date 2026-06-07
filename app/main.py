@@ -1,6 +1,5 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-import logging
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -11,7 +10,6 @@ from app.core.exceptions import AppError
 from app.core.logging import setup_logging
 from app.db.connection import close_db_connection
 from app.integrations.events import RedisStreamProducer
-
 
 settings = get_settings()
 setup_logging(settings.log_level)

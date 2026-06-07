@@ -1,10 +1,14 @@
 from pydantic import BaseModel
 
 
-class StockItemResponse(BaseModel):
-    warehouse: str
+class StockSkuItemResponse(BaseModel):
     sku: str
     qty: int
+
+
+class StockResponse(BaseModel):
+    warehouse: str
+    items: list[StockSkuItemResponse]
 
 
 class WarehouseSummaryItem(BaseModel):

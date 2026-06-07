@@ -1,6 +1,6 @@
-from enum import StrEnum
+from enum import Enum
 
 
-class EventType(StrEnum):
+class EventType(str, Enum):
     RECEIPT = "receipt"
     ISSUE = "issue"
